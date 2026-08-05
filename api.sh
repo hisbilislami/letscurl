@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 
-BASE_URL="http://localhost:4000"
-
+BASE_URL=""
 METHOD=""
 ENDPOINT=""
 BODY=""
 AGAIN=""
+STATUS_CODE=""
+BODY_RESPONSE=""
+RED="\033[31m"
+GREEN="\033[32m"
+YELLOW="\033[33m"
+BLUE="\033[34m"
+RESET="\033[0m"
 
 choose_method() {
   local choice
@@ -16,6 +22,7 @@ choose_method() {
   echo "3) PUT"
   echo "4) PATCH"
   echo "5) DELETE"
+  echo "q) QUIT"
 
   while true; do
     read -rp "Choose [1-5]: " choice
@@ -41,11 +48,18 @@ choose_method() {
       METHOD="DELETE"
       break
       ;;
+    q)
+      exit 1
+      ;;
     *)
       echo "❌ Invalid choice."
       ;;
     esac
   done
+}
+
+enter_baseurl() {
+  read -rp "Enter the base URL: " BASE_URL
 }
 
 choose_endpoint() {
@@ -67,6 +81,44 @@ request_information_banner() {
   echo
 }
 
+reset_request_state() {
+  METHOD=""
+  ENDPOINT=""
+  BODY=""
+  STATUS_CODE=""
+  BODY_RESPONSE=""
+}
+
+print_status() {
+  local status="$1"
+
+  if ((status >= 200 && status < 300)); then
+    echo -e "${GREEN}${status}${RESET}"
+  elif ((status >= 400 && status < 500)); then
+    echo -e "${RED}${status}${RESET}"
+  elif ((status >= 500)); then
+    echo -e "${YELLOW}${status}${RESET}"
+  else
+    echo -e "${BLUE}${status}${RESET}"
+  fi
+}
+
+response_message() {
+  echo "======================================================="
+  echo "Response"
+  echo "======================================================="
+
+  echo -n "Status: "
+  print_status "$STATUS_CODE"
+
+  echo
+  if echo "$BODY_RESPONSE" | jq -e . >/dev/null 2>&1; then
+    echo "$BODY_RESPONSE" | jq '.'
+  else
+    echo "$BODY_RESPONSE"
+  fi
+}
+
 send_request() {
   request_information_banner
 
@@ -82,7 +134,17 @@ send_request() {
     )
   fi
 
-  curl "${curl_args[@]}" | jq '.'
+  # curl "${curl_args[@]}" | jq '.'
+  local response
+  response=$(
+    curl "${curl_args[@]}" \
+      -w "\n%{http_code}"
+  )
+
+  STATUS_CODE="${response##*$'\n'}"
+  BODY_RESPONSE="${response%$'\n'*}"
+
+  response_message
 }
 
 method_requires_body() {
@@ -97,14 +159,23 @@ method_requires_body() {
 
 }
 
+echo "======================================================="
+echo "WELCOME TO LET'S CURL"
+echo "AUTHOR: [github.com/hisbilislami]"
+echo "======================================================="
+echo
+
+enter_baseurl
+echo
 while true; do
   clear
 
   echo "======================================================="
-  echo "WELCOME TO LET'S CURL"
+  echo "LET'S CURL"
+  echo "BASE URL: $BASE_URL"
+  echo "AUTHOR: [github.com/hisbilislami]"
   echo "======================================================="
   echo
-
   choose_method
   echo
 
@@ -113,6 +184,8 @@ while true; do
     enter_body
   fi
   send_request
+
+  reset_request_state
 
   echo
   echo
